@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Massar Grade Assistant — Paper to Excel</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">📝</span>
+      <div>
+        <h1>Massar Grade Assistant</h1>
+        <p class="subtitle">Paper grades → Massar Excel, fast &amp; accurate</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-settings" class="btn btn-ghost" title="Settings">⚙️ Settings</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Stepper -->
+    <nav class="stepper" aria-label="Progress">
+      <button class="step active" data-step="1">
+        <span class="step-num">1</span>
+        <span>Upload Massar Excel</span>
+      </button>
+      <div class="step-line"></div>
+      <button class="step" data-step="2" disabled>
+        <span class="step-num">2</span>
+        <span>Enter Grades</span>
+      </button>
+      <div class="step-line"></div>
+      <button class="step" data-step="3" disabled>
+        <span class="step-num">3</span>
+        <span>Review &amp; Download</span>
+      </button>
+    </nav>
+
+    <!-- STEP 1: UPLOAD EXCEL -->
+    <section id="step-1" class="card panel">
+      <h2>Step 1: Upload Your Massar Excel File</h2>
+      <p class="muted">
+        Export your class grade sheet from <strong>Massar</strong> (<code>.xlsx</code>) and drop it here.
+        Your original formatting, formulas, and sheets are 100% preserved.
+      </p>
+
+      <label id="excel-dropzone" class="dropzone" for="excel-input">
+        <input type="file" id="excel-input" accept=".xlsx,.xlsm" hidden />
+        <div class="dropzone-icon">📊</div>
+        <div class="dropzone-title">Click to choose Massar Excel file, or drag &amp; drop</div>
+        <div class="dropzone-hint">Supports .xlsx files exported from Massar</div>
+      </label>
+
+      <div id="excel-config" class="config-box hidden">
+        <div class="config-header">
+          <div>
+            <strong id="file-name-label">file.xlsx</strong>
+            <span id="student-count-badge" class="badge badge-blue">0 students</span>
+          </div>
+          <button id="btn-change-file" class="btn btn-small btn-ghost">Change File</button>
+        </div>
+
+        <div class="config-grid">
+          <label class="field">
+            <span>Sheet</span>
+            <select id="select-sheet"></select>
+          </label>
+          <label class="field">
+            <span>Header Row #</span>
+            <div class="inline-row">
+              <input type="number" id="input-header-row" min="1" max="50" />
+              <button id="btn-reparse" class="btn btn-small btn-ghost">Apply</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Student Name Column</span>
+            <select id="select-name-col"></select>
+          </label>
+          <label class="field">
+            <span>Massar Code Column (optional)</span>
+            <select id="select-code-col"></select>
+          </label>
+          <label class="field field-highlight">
+            <span>Target Grade Column (to fill)</span>
+            <select id="select-grade-col"></select>
+          </label>
+        </div>
+
+        <div class="preview-strip">
+          <div class="preview-label">First 3 students preview:</div>
+          <div id="preview-rows" class="preview-chips"></div>
+        </div>
+
+        <div class="actions-right">
+          <button id="btn-go-step2" class="btn btn-primary btn-lg">Start Entering Grades →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: ENTER GRADES -->
+    <section id="step-2" class="panel hidden">
+      <div class="mode-bar card">
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" data-mode="photo" role="tab">📷 Photo Scanner (AI)</button>
+          <button class="mode-tab" data-mode="numpad" role="tab">⌨️ Fast Numpad &amp; Voice</button>
+          <button class="mode-tab" data-mode="table" role="tab">📋 Full Table</button>
+        </div>
+        <div class="progress-summary">
+          <span id="filled-counter" class="badge badge-green">0 / 0 filled</span>
+          <button id="btn-go-step3" class="btn btn-primary">Review &amp; Download →</button>
+        </div>
+      </div>
+
+      <!-- MODE A: PHOTO SCANNER -->
+      <div id="mode-photo" class="mode-content">
+        <div class="split-layout">
+          <!-- Left: Photo Viewer -->
+          <div class="card photo-pane">
+            <div class="pane-header">
+              <h3>Paper Photo</h3>
+              <div class="photo-controls">
+                <label class="btn btn-small btn-primary" for="photo-input">📷 Upload Photo</label>
+                <input type="file" id="photo-input" accept="image/*" hidden />
+                <button id="btn-zoom-out" class="btn btn-small btn-ghost" title="Zoom Out">➖</button>
+                <button id="btn-zoom-in" class="btn btn-small btn-ghost" title="Zoom In">➕</button>
+                <button id="btn-rotate" class="btn btn-small btn-ghost" title="Rotate 90°">↻</button>
+              </div>
+            </div>
+            <div id="photo-stage" class="photo-stage">
+              <div id="photo-empty" class="photo-empty">
+                <div class="dropzone-icon">📸</div>
+                <p>Upload a photo of your handwritten grade sheet.</p>
+                <p class="muted small">You can scan with AI or just keep the photo here while typing.</p>
+              </div>
+              <img id="photo-img" class="hidden" alt="Handwritten grade sheet" />
+            </div>
+            <div class="photo-ai-bar">
+              <button id="btn-run-ocr" class="btn btn-accent btn-lg" disabled>
+                ✨ Read &amp; Match Grades with AI
+              </button>
+              <span id="ocr-status" class="muted small"></span>
+            </div>
+          </div>
+
+          <!-- Right: Matched Grades List -->
+          <div class="card review-pane">
+            <div class="pane-header">
+              <h3>Students &amp; Grades</h3>
+              <input type="search" id="photo-search" class="search-input" placeholder="Search student..." />
+            </div>
+            <div id="ocr-alert" class="alert hidden"></div>
+            <div class="table-scroll">
+              <table class="grade-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Student</th>
+                    <th>Grade</th>
+                    <th>Match</th>
+                  </tr>
+                </thead>
+                <tbody id="photo-table-body"></tbody>
+              </table>
+            </div>
+            <div id="unmatched-box" class="unmatched-box hidden">
+              <strong>⚠️ Unmatched entries on paper:</strong>
+              <ul id="unmatched-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODE B: FAST NUMPAD & VOICE -->
+      <div id="mode-numpad" class="mode-content hidden">
+        <div class="numpad-layout">
+          <!-- Optional side photo -->
+          <div id="numpad-photo-side" class="card photo-pane hidden">
+            <div class="pane-header">
+              <h3>Paper Reference</h3>
+              <button id="btn-hide-side-photo" class="btn btn-small btn-ghost">Hide</button>
+            </div>
+            <div class="photo-stage">
+              <img id="numpad-photo-img" alt="Paper reference" />
+            </div>
+          </div>
+
+          <!-- Focus Card + Numpad -->
+          <div class="card numpad-card">
+            <div class="numpad-top">
+              <span id="numpad-pos" class="badge badge-blue">Student 1 of 30</span>
+              <div class="numpad-top-actions">
+                <button id="btn-toggle-side-photo" class="btn btn-small btn-ghost">📷 Show Photo</button>
+                <button id="btn-jump-missing" class="btn btn-small btn-ghost">Next Missing ⏭</button>
+              </div>
+            </div>
+
+            <div class="student-spotlight">
+              <div id="spotlight-code" class="spotlight-code">Code: —</div>
+              <div id="spotlight-name" class="spotlight-name" dir="auto">Student Name</div>
+            </div>
+
+            <div class="grade-entry-row">
+              <input
+                type="text"
+                id="numpad-input"
+                class="big-grade-input"
+                inputmode="decimal"
+                placeholder="—"
+                autocomplete="off"
+              />
+              <button id="btn-voice" class="btn btn-voice" title="Speak grade (e.g. 15.5)">
+                🎤 <span id="voice-label">Speak</span>
+              </button>
+            </div>
+            <div id="voice-feedback" class="voice-feedback muted small">
+              Tip: Press <kbd>Enter</kbd> for next student, or tap the mic and say e.g. "15.5" / "خمسطاش ونص"
+            </div>
+
+            <div class="quick-decimals">
+              <button class="chip-btn" data-dec=".25">+ .25</button>
+              <button class="chip-btn" data-dec=".5">+ .5</button>
+              <button class="chip-btn" data-dec=".75">+ .75</button>
+              <button class="chip-btn chip-warn" data-action="abs">ABS (غ)</button>
+              <button class="chip-btn chip-danger" data-action="clear">Clear</button>
+            </div>
+
+            <div class="numpad-grid">
+              <button class="num-btn" data-num="7">7</button>
+              <button class="num-btn" data-num="8">8</button>
+              <button class="num-btn" data-num="9">9</button>
+              <button class="num-btn" data-num="4">4</button>
+              <button class="num-btn" data-num="5">5</button>
+              <button class="num-btn" data-num="6">6</button>
+              <button class="num-btn" data-num="1">1</button>
+              <button class="num-btn" data-num="2">2</button>
+              <button class="num-btn" data-num="3">3</button>
+              <button class="num-btn" data-num="0">0</button>
+              <button class="num-btn" data-num=".">.</button>
+              <button class="num-btn num-back" data-action="backspace">⌫</button>
+            </div>
+
+            <div class="numpad-nav">
+              <button id="btn-prev-student" class="btn btn-ghost btn-lg">← Previous</button>
+              <button id="btn-next-student" class="btn btn-primary btn-lg">Save &amp; Next →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODE C: FULL TABLE -->
+      <div id="mode-table" class="mode-content hidden">
+        <div class="card">
+          <div class="pane-header">
+            <h3>All Students</h3>
+            <div class="inline-row">
+              <input type="search" id="table-search" class="search-input" placeholder="Search name or code..." />
+              <label class="checkbox-label">
+                <input type="checkbox" id="filter-missing" /> Only missing
+              </label>
+            </div>
+          </div>
+          <div class="table-scroll tall">
+            <table class="grade-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Massar Code</th>
+                  <th>Student Name</th>
+                  <th>Grade</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="full-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: REVIEW & DOWNLOAD -->
+    <section id="step-3" class="card panel hidden">
+      <h2>Step 3: Review &amp; Download Massar Excel</h2>
+      <div id="export-stats" class="stats-grid"></div>
+      <div id="export-warnings" class="alert alert-warn hidden"></div>
+
+      <div class="actions-between">
+        <button id="btn-back-step2" class="btn btn-ghost btn-lg">← Back to Editing</button>
+        <button id="btn-download-excel" class="btn btn-success btn-xl">⬇ Download Filled Massar Excel</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button id="btn-close-settings" class="btn btn-small btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Gemini API Key (for AI Photo Scanner)</span>
+          <input type="password" id="setting-api-key" placeholder="AIza..." />
+          <small class="muted">
+            Saved only in your browser. Get a free key from
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+          </small>
+        </label>
+        <label class="field">
+          <span>Maximum Grade (for validation)</span>
+          <input type="number" id="setting-max-grade" value="20" min="1" max="100" />
+        </label>
+        <label class="field">
+          <span>Voice Recognition Language</span>
+          <select id="setting-voice-lang">
+            <option value="ar-MA">Arabic / Darija (ar-MA)</option>
+            <option value="fr-FR">French (fr-FR)</option>
+            <option value="en-US">English (en-US)</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
